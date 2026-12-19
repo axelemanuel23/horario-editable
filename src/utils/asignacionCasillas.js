@@ -89,11 +89,36 @@ export const DURACION_CATEGORIA = {
 // no es exclusivo de refuerzos: cualquier agente con horario cargado
 // tiene una ventana real que la matriz debe respetar.
 function ventanaHorarioDe(registro) {
+  return ventanaDeRegistro(registro);
+}
+
+// Ventana real de guardia de un registro operativo, o null si no tiene
+// horario de entrada. ÚNICO lugar donde se calcula: lo usan el chequeo
+// del drop, "extender casilla" y el motor automático.
+//
+// registro.horario   = { categoria, horaInicio }  -> ventana base (duración fija por categoría)
+// registro.extension = { horas, lado: 'antes' | 'despues' } | null
+//   Amplía la ventana base pegada a uno de sus extremos (ej. un inspector
+//   de noche que entra 4hs antes, o uno de mañana que se queda 4hs más).
+export function ventanaDeRegistro(registro) {
   if (!registro?.horario) return null;
   const { categoria, horaInicio } = registro.horario;
-  const duracion = DURACION_CATEGORIA[categoria] || 0;
-  if (horaInicio == null || !duracion) return null;
-  return { horaInicio, horaFin: (horaInicio + duracion) % HORAS_DIA };
+  const duracionBase = DURACION_CATEGORIA[categoria] || 0;
+  if (horaInicio == null || !duracionBase) return null;
+
+  let inicio = horaInicio;
+  let duracion = duracionBase;
+
+  const extension = registro.extension;
+  if (extension && extension.horas > 0) {
+    duracion += extension.horas;
+    if (extension.lado === 'antes') {
+      inicio = (((horaInicio - extension.horas) % HORAS_DIA) + HORAS_DIA) % HORAS_DIA;
+    }
+  }
+
+  if (duracion >= HORAS_DIA) return { horaInicio: inicio, horaFin: inicio }; // 24hs completas
+  return { horaInicio: inicio, horaFin: (inicio + duracion) % HORAS_DIA };
 }
 
 // Arma el diagnóstico completo de un drop, SIN modificar nada.
