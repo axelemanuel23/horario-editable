@@ -6,13 +6,20 @@ import { Plus, Trash2, ArrowLeft, Download, Upload } from 'lucide-react';
 // =========================================================
 // IDENTIDAD DE AGENTE (separada del estado operativo del día)
 //
-// Agente { id, nombre, apellido, paso (id), guardia (string) }
+// Agente { id, nombre, apellido, tipo ('inspector'|'comisionado'), paso (id), guardia (string) }
 //
 // Esto es lo estable: quién existe, de qué paso es, a qué guardia
 // pertenece. NO incluye equipo/vistaPrincipal/turnoPrincipal — esos
 // son del día de hoy y viven en HorarioEditable, referenciando el id
 // de acá.
 // =========================================================
+
+// Tipo fijo por persona. Los agentes cargados antes de este campo no
+// tienen `tipo`: en todo el código se tratan como inspector.
+const TIPOS_AGENTE = [
+  { valor: 'inspector', etiqueta: 'Inspector' },
+  { valor: 'comisionado', etiqueta: 'Comisionado' },
+];
 
 const AgentesManager = () => {
   const navigate = useNavigate();
@@ -32,6 +39,7 @@ const AgentesManager = () => {
   const [nuevoNombre, setNuevoNombre] = useState('');
   const [nuevoApellido, setNuevoApellido] = useState('');
   const [nuevaGuardia, setNuevaGuardia] = useState('');
+  const [nuevoTipo, setNuevoTipo] = useState('inspector');
   const [filtroNombre, setFiltroNombre] = useState('');
 
   const guardarAgentes = (nuevos) => {
@@ -53,6 +61,7 @@ const AgentesManager = () => {
       id: uuidv4(),
       nombre: nuevoNombre.trim(),
       apellido: nuevoApellido.trim(),
+      tipo: nuevoTipo,
       paso: pasoFiltro.id,
       guardia: nuevaGuardia || (pasoFiltro.guardias || [])[0] || '',
     };
@@ -159,6 +168,11 @@ const AgentesManager = () => {
                 className="border p-2"
                 placeholder="Apellido"
               />
+              <select value={nuevoTipo} onChange={(e) => setNuevoTipo(e.target.value)} className="border p-2">
+                {TIPOS_AGENTE.map((t) => (
+                  <option key={t.valor} value={t.valor}>{t.etiqueta}</option>
+                ))}
+              </select>
               {(pasoFiltro.guardias || []).length > 0 && (
                 <select value={nuevaGuardia} onChange={(e) => setNuevaGuardia(e.target.value)} className="border p-2">
                   <option value="">Sin guardia</option>
@@ -179,6 +193,7 @@ const AgentesManager = () => {
                 <tr className="bg-gray-50 text-left">
                   <th className="p-2">Nombre</th>
                   <th className="p-2">Apellido</th>
+                  <th className="p-2">Tipo</th>
                   <th className="p-2">Guardia</th>
                   <th className="p-2"></th>
                 </tr>
@@ -199,6 +214,17 @@ const AgentesManager = () => {
                         onChange={(e) => actualizarAgente(agente.id, 'apellido', e.target.value)}
                         className="border p-1 w-full"
                       />
+                    </td>
+                    <td className="p-2">
+                      <select
+                        value={agente.tipo || 'inspector'}
+                        onChange={(e) => actualizarAgente(agente.id, 'tipo', e.target.value)}
+                        className="border p-1"
+                      >
+                        {TIPOS_AGENTE.map((t) => (
+                          <option key={t.valor} value={t.valor}>{t.etiqueta}</option>
+                        ))}
+                      </select>
                     </td>
                     <td className="p-2">
                       {(pasoFiltro.guardias || []).length > 0 ? (
@@ -225,7 +251,7 @@ const AgentesManager = () => {
                 ))}
                 {agentesFiltrados.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="p-4 text-center text-gray-400">
+                    <td colSpan={5} className="p-4 text-center text-gray-400">
                       {agentesDelPaso.length === 0 ? 'Sin agentes cargados todavía.' : 'Ningún agente coincide con la búsqueda.'}
                     </td>
                   </tr>
