@@ -15,6 +15,7 @@ import {
   aplicarResolucion,
   DURACION_CATEGORIA,
   dentroDeVentanaCircular,
+  ventanaDeRegistro,
 } from './utils/asignacionCasillas';
 
 const colors = [
@@ -73,6 +74,11 @@ function registroOperativoVacio() {
     // por solapamiento de horario sigan funcionando (paneles de equipo,
     // panel Casilla, motor automático, Excel — etapa 2 pendiente).
     horario: null,
+    // Ampliación de la ventana base, pegada a uno de sus extremos:
+    // { horas, lado: 'antes' | 'despues' } o null. Se usa cuando un agente
+    // de la misma guardia extiende su turno por falta de personal
+    // (ver ventanaDeRegistro en utils/asignacionCasillas.js).
+    extension: null,
   };
 }
 
@@ -697,6 +703,7 @@ const HorarioEditable = () => {
           retiradoHora: registro.retiradoHora,
           horasTrabajadas: horasPorAgente.get(id) || 0,
           horario: registro.horario || null,
+          extension: registro.extension || null,
         };
       }),
       movimientos: operativoParaSnapshot.movimientos.map((m) => ({
@@ -912,20 +919,10 @@ const confirmarAccionConflicto = () => {
     // Si tiene horario de entrada con ventana definida (cualquier
     // categoría, no solo refuerzo), no se le puede sumar una hora que
     // caiga fuera de su rango (ya entró o ya salió).
-    const registroAgente = operativoPaso.porAgente[agenteId];
-    if (registroAgente?.horario) {
-      const duracion = DURACION_CATEGORIA[registroAgente.horario.categoria] || 0;
-      const inicio = registroAgente.horario.horaInicio;
-      const fin = (inicio + duracion) % HORAS_DIA;
-      const dentroDeVentana = inicio === fin
-        ? true
-        : inicio < fin
-          ? siguiente >= inicio && siguiente < fin
-          : siguiente >= inicio || siguiente < fin;
-      if (!dentroDeVentana) {
-        alert(`Este agente tiene ventana ${etiquetaHora(inicio)} a ${etiquetaHora(fin)} — no se le puede sumar la hora ${etiquetaHora(siguiente)}.`);
-        return;
-      }
+    const ventanaAgente = ventanaDeRegistro(operativoPaso.porAgente[agenteId]);
+    if (ventanaAgente && !dentroDeVentanaCircular(siguiente, ventanaAgente.horaInicio, ventanaAgente.horaFin)) {
+      alert(`Este agente tiene ventana ${etiquetaHora(ventanaAgente.horaInicio)} a ${etiquetaHora(ventanaAgente.horaFin)} — no se le puede sumar la hora ${etiquetaHora(siguiente)}.`);
+      return;
     }
 
     if (
@@ -1127,15 +1124,8 @@ const confirmarAccionConflicto = () => {
   // su turno principal como proxy — así todo agente resuelto tiene
   // alguna ventana contra la que comparar la franja elegida acá.
   const ventanaRealDeAgente = (registro) => {
-    if (registro?.horario) {
-      const duracion = DURACION_CATEGORIA[registro.horario.categoria] || 0;
-      if (duracion) {
-        return {
-          horaInicio: registro.horario.horaInicio,
-          horaFin: (registro.horario.horaInicio + duracion) % HORAS_DIA,
-        };
-      }
-    }
+    const ventanaPorHorario = ventanaDeRegistro(registro);
+    if (ventanaPorHorario) return ventanaPorHorario;
     const turno = pasoActual.turnos.find((t) => t.id === registro?.turnoPrincipal);
     return turno ? { horaInicio: turno.horaInicio, horaFin: turno.horaFin } : null;
   };
